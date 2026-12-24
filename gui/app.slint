@@ -1,0 +1,689 @@
+import "../assets/fonts/notoserif-sc-bold.otf";
+import "../assets/fonts/notoserif-italic.ttf";
+import "../assets/fonts/notosans-sc-medium.otf";
+import { ScrollView, CheckBox, TextEdit } from "std-widgets.slint";
+export global I18n {
+    in property <int> language;
+    pure callback text(string, int) -> string;
+    pure callback format(string, int, string, string) -> string;
+    callback activity();
+}
+global Theme {
+    out property <color> ink: #eeeeee;
+    out property <color> canvas: #101010;
+    out property <color> surface: #181818;
+    out property <color> hover: #262626;
+    out property <color> selected: #343434;
+    out property <color> primary: #252525;
+    out property <color> primary-hover: #353535;
+    out property <color> secondary: #303030;
+    out property <color> secondary-hover: #404040;
+    out property <color> muted: #999999;
+    out property <color> line: #666666;
+    out property <color> paper: #101010;
+}
+export struct NavRow { id: string, title: string, glyph: string, icon: image, count: string, active: bool }
+export struct AccountRow { id: string, title: string, subtitle: string, glyph: string, selected: bool }
+export struct ProfileRow { id: string, name: string, caption: string, glyph: string, keys: int }
+export struct PasswordRow { alias: string, password: string, confirm: string }
+export struct DetailRow { id: string, label: string, value: string, lines: [string], filled: bool }
+
+component LineBlock inherits VerticalLayout {
+    in property <[string]> lines;
+    in property <color> text-color;
+    spacing: 0px;
+    for line in root.lines: Rectangle {
+        height: line == "" ? 8px : line-text.preferred-height;
+        line-text := Text { width: parent.width; visible: line != ""; text: line; color: root.text-color; font-family: "Noto Sans SC"; font-size: 14px; wrap: word-wrap; }
+    }
+}
+component Caption inherits Text {
+    color: Theme.muted; font-size: 11px; letter-spacing: 1.5px; overflow: elide;
+}
+component Muted inherits Text { color: Theme.muted; font-size: 12px; wrap: word-wrap; }
+component Heading inherits Text { color: Theme.ink; font-size: 30px; font-weight: 400; wrap: word-wrap; }
+component Action inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    in property <bool> secondary;
+    in property <length> font-size: 13px;
+    in property <string> font-family: "Noto Serif SC";
+    in property <length> height-min: 36px;
+    callback clicked();
+    min-width: label.preferred-width + 24px; min-height: root.height-min; max-height: self.min-height; horizontal-stretch: 0; vertical-stretch: 0;
+    border-radius: 8px;
+    background: touch.has-hover ? (root.secondary ? Theme.secondary-hover : Theme.primary-hover) : (root.secondary ? Theme.secondary : Theme.primary);
+    opacity: root.enabled ? 1 : 0.4;
+    label := Text { text: root.text; color: Theme.ink; font-size: root.font-size; horizontal-alignment: center; vertical-alignment: center; font-family: root.font-family; }
+    touch := TouchArea {
+        enabled: root.enabled; mouse-cursor: pointer;
+        clicked => { I18n.activity(); root.clicked(); }
+    }
+    accessible-role: button; accessible-label: root.text; accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { I18n.activity(); root.clicked(); } }
+    border-width: root.active ? 2px : 0px; border-color: Theme.ink;
+}
+component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in property <bool> secret;
+    in property <bool> large;
+    in-out property <string> value;
+    callback edited(string);
+    callback accepted();
+    spacing: 4px;
+    alignment: start;
+    if root.label != "": Text { text: root.label; font-size: root.large ? 20px : 16px; color: Theme.muted; }
+    Rectangle {
+        min-height: root.large ? 64px : 40px; max-height: root.large ? 64px : 40px;
+        background: Theme.surface; border-color: input.has-focus ? #9b9b9b : Theme.line; border-width: 2px; border-radius: 8px;
+        Text { x: 12px; width: parent.width - 24px; text: root.hint; color: Theme.muted; font-size: root.large ? 20px : 13px; vertical-alignment: center; visible: input.text == ""; overflow: elide; }
+        input := TextInput {
+            x: 12px; width: parent.width - 24px; height: parent.height;
+            text <=> root.value; font-size: root.large ? 20px : 14px; color: Theme.ink; vertical-alignment: center;
+            single-line: true; input-type: root.secret ? password : text;
+            edited => { I18n.activity(); root.edited(self.text); }
+            accepted => { I18n.activity(); root.accepted(); }
+        }
+    }
+}
+component AreaField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <string> value;
+    callback edited(string);
+    spacing: 4px;
+    alignment: start;
+    Text { text: root.label; font-size: 16px; color: Theme.muted; }
+    Rectangle {
+        min-height: 88px; max-height: 88px;
+        background: Theme.surface; border-color: input.has-focus ? #9b9b9b : Theme.line; border-width: 2px; border-radius: 8px;
+        Text { x: 12px; y: 10px; width: parent.width - 24px; text: root.hint; color: Theme.muted; font-size: 13px; visible: input.text == ""; overflow: elide; }
+        // 仅聚焦时内容可滚动: 未聚焦时 viewport 与可视区等高, 滚轮事件交给外层 ScrollView
+        flick := Flickable {
+            x: 12px; y: 10px; width: parent.width - 24px; height: parent.height - 20px;
+            content-width: self.width;
+            content-height: input.has-focus ? max(self.height, input.preferred-height) : self.height;
+            interactive: false;
+            input := TextInput {
+                x: 0px; y: 0px; width: flick.content-width; height: flick.content-height;
+                text <=> root.value; font-size: 14px; color: Theme.ink; wrap: word-wrap; single-line: false;
+                edited => { I18n.activity(); root.edited(self.text); }
+                changed has-focus => { if !self.has-focus { flick.content-y = 0px; } }
+            }
+        }
+    }
+}
+component ShowToggle inherits HorizontalLayout {
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled();
+    spacing: 8px;
+    Rectangle {
+        width: 22px; height: 22px; y: (parent.height - self.height) / 2;
+        border-radius: 4px; border-width: 2px; border-color: root.checked ? Theme.ink : Theme.muted;
+        background: root.checked ? Theme.ink : transparent;
+        Path {
+            visible: root.checked; x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px;
+            viewbox-width: 18; viewbox-height: 18;
+            stroke: Theme.canvas; stroke-width: 3px; stroke-line-cap: round; stroke-line-join: round;
+            MoveTo { x: 4; y: 9.5; }
+            LineTo { x: 7.5; y: 13; }
+            LineTo { x: 14; y: 5.5; }
+        }
+        TouchArea { clicked => { root.checked = !root.checked; root.toggled(); } }
+    }
+    Text {
+        text: root.text; font-size: 22.4px; color: Theme.ink; vertical-alignment: center;
+    }
+}
+component PasswordFields inherits VerticalLayout {
+    in property <[PasswordRow]> rows;
+    in property <bool> editable;
+    in property <bool> shown;
+    in property <bool> large;
+    in property <bool> on-surface;
+    callback edited(int, string, string);
+    callback remove(int);
+    callback accepted();
+    spacing: root.editable ? 12px : 8px;
+    alignment: start;
+    for row[index] in root.rows: VerticalLayout {
+        spacing: 12px; alignment: start; vertical-stretch: 0;
+        if root.editable: Field {
+            hint: I18n.text("auth.alias_hint", I18n.language); value: row.alias; large: true;
+            edited(value) => { root.edited(index, "alias", value); }
+        }
+        Field {
+            label: root.editable ? "" : row.alias;
+            hint: root.editable ? I18n.text("auth.password_hint", I18n.language) : I18n.text("auth.enter_hint", I18n.language);
+            secret: !root.shown; value: row.password; large: root.large || root.editable;
+            edited(value) => { root.edited(index, "password", value); }
+            accepted => { root.accepted(); }
+        }
+        if root.editable: Field {
+            hint: I18n.text("auth.confirm_hint", I18n.language);
+            value: row.confirm; secret: !root.shown; large: true;
+            edited(value) => { root.edited(index, "confirm", value); }
+            accepted => { root.accepted(); }
+        }
+        if root.editable && root.rows.length > 1: HorizontalLayout {
+            Rectangle { horizontal-stretch: 1; }
+            Action { secondary: root.on-surface; text: I18n.text("common.remove", I18n.language); clicked => { root.remove(index); } }
+        }
+    }
+}
+component Brand inherits HorizontalLayout {
+    in property <bool> inverse;
+    spacing: 16px;
+    Rectangle {
+        width: 54px; height: 54px;
+        Image { x: 0px; y: 0px; width: 54px; height: 54px; source: @image-url("../assets/icon.svg"); }
+    }
+}
+// 按钮自身向左横向展开为抽屉：右边缘固定在按钮位置, 宽度动画增长
+component ExpandDrawer inherits Rectangle {
+    in property <bool> open;
+    in property <length> right-edge;
+    in property <length> button-size: 88px;
+    in property <length> full-width: 400px;
+    in property <string> label;
+    in property <string> icon-commands;
+    in property <bool> icon-filled;
+    callback toggled();
+    height: 80px;
+    width: root.open ? root.full-width : root.button-size;
+    x: root.right-edge - self.width;
+    clip: true; border-radius: 8px;
+    background: root.open ? Theme.primary : (icon-touch.has-hover ? Theme.primary-hover : Theme.primary);
+    Rectangle {
+        visible: root.width > root.button-size + 1px;
+        x: parent.width - root.full-width; width: root.full-width - root.button-size; height: parent.height;
+        @children
+    }
+    Rectangle {
+        x: parent.width - root.button-size; width: root.button-size; height: parent.height;
+        Path {
+            x: (parent.width - 52px) / 2; y: (parent.height - 52px) / 2; width: 52px; height: 52px; viewbox-width: 48; viewbox-height: 48;
+            commands: root.icon-commands;
+            stroke: root.icon-filled ? transparent : Theme.ink; stroke-width: 3px; stroke-line-cap: round;
+            fill: root.icon-filled ? Theme.ink : transparent; fill-rule: FillRule.evenodd;
+        }
+    }
+    icon-touch := TouchArea {
+        x: parent.width - root.button-size; width: root.button-size; height: parent.height; mouse-cursor: pointer;
+        clicked => { I18n.activity(); root.toggled(); }
+    }
+    accessible-role: button; accessible-label: root.label;
+    accessible-action-default => { root.toggled(); }
+}
+component Navigation inherits Rectangle {
+    in property <NavRow> item;
+    callback clicked();
+    height: 42px; border-radius: 8px;
+    background: root.item.active ? Theme.selected : (touch.has-hover ? Theme.hover : transparent);
+    HorizontalLayout {
+        padding-left: 10px; padding-right: 12px; spacing: 13px;
+        Rectangle {
+            width: 28px;
+            if root.item.icon.width > 0: Image { source: root.item.icon; width: 26px; height: 26px; image-fit: contain; }
+            if root.item.icon.width == 0: Text { text: root.item.glyph; font-family: "Segoe UI Symbol"; horizontal-alignment: center; vertical-alignment: center; font-size: 20px; color: root.item.active ? white : Theme.ink; }
+        }
+        Text { text: root.item.title; vertical-alignment: center; font-family: "Noto Serif"; font-italic: true; font-size: 17px; color: root.item.active ? white : Theme.ink; overflow: elide; }
+        Text { text: root.item.count; width: 36px; horizontal-alignment: right; vertical-alignment: center; font-family: "Noto Serif"; font-italic: true; font-size: 18px; color: Theme.muted; }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { I18n.activity(); root.clicked(); }
+    }
+    accessible-role: button; accessible-label: root.item.title; accessible-action-default => { root.clicked(); }
+}
+export component AppWindow inherits Window {
+    icon: @image-url("../assets/icon.png");
+    title: I18n.text("app.name", I18n.language); min-width: 0px; min-height: 0px;
+    default-font-family: "Noto Serif SC"; default-font-size: 14px; background: root.repaint-flip ? #101011 : Theme.canvas;
+    in property <bool> repaint-flip;
+    in-out property <int> home-drawer; // 0 关闭, 1 语言, 2 设置
+    in property <int> page;
+    in property <int> dialog;
+    in property <bool> busy;
+    in property <bool> confirm-exit;
+    in property <bool> demo;
+    in property <bool> new-editor;
+    in property <string> error;
+    in property <string> notice;
+    in property <string> profile-title;
+    in property <string> data-path;
+    in property <string> auth-caption;
+    in property <string> account-count;
+    in property <string> password-count;
+    in property <string> filter-title;
+    in property <string> item-count;
+    in property <string> list-empty;
+    in property <[NavRow]> platforms;
+    in property <[ProfileRow]> profiles;
+    in property <[AccountRow]> accounts;
+    in property <[DetailRow]> details;
+    in property <[PasswordRow]> credentials;
+    in property <[PasswordRow]> current-passwords;
+    in property <[PasswordRow]> replacement-passwords;
+    in property <bool> has-account;
+    in property <string> detail-title;
+    in property <string> detail-platform;
+    in property <string> detail-glyph;
+    in property <image> detail-icon;
+    in property <bool> can-add-account;
+    in property <string> detail-notes;
+    in property <[string]> detail-notes-lines;
+    in property <string> detail-updated;
+    in property <bool> can-add-password;
+    in property <bool> can-add-replacement;
+    in-out property <bool> show-passwords;
+    in-out property <string> profile-name;
+    in-out property <string> search;
+    in-out property <string> edit-title;
+    in-out property <string> edit-username;
+    in-out property <string> edit-email;
+    in-out property <string> edit-phone;
+    in-out property <string> edit-password;
+    in-out property <string> edit-website;
+    in-out property <string> edit-two-factor;
+    in-out property <string> edit-notes;
+    callback action(string, string);
+    callback credential-edited(string, int, string, string);
+    callback editor-edited(string, string);
+    callback search-edited(string);
+    callback name-edited(string);
+    callback activity();
+    forward-focus: keyboard;
+    keyboard := FocusScope {
+        focus-on-click: false;
+        capture-key-pressed(event) => { root.activity(); reject }
+        // 背景层：点击任意未处理区域时，让 FocusScope 夺回焦点，使输入框失焦
+        TouchArea { clicked => { keyboard.focus(); } }
+        KeyBinding { keys: @keys(Control + L); activated => { root.action("shortcut-lock", ""); } }
+        KeyBinding { keys: @keys(Control + N); activated => { root.action("shortcut-new", ""); } }
+        KeyBinding { keys: @keys(Escape); activated => { root.action("escape", ""); } }
+        if root.page == 0 && !root.busy: VerticalLayout {
+            padding: 48px; spacing: 20px;
+            VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    spacing: 24px; height: 128px;
+                    Rectangle {
+                        width: 128px; height: 128px;
+                        Image { x: 0px; y: 0px; width: 128px; height: 128px; source: @image-url("../assets/icon.svg"); }
+                    }
+                    Rectangle {
+                        Text { x: 0px; y: 0px; width: parent.width; height: parent.height - 2px; text: I18n.text("app.name", I18n.language); font-family: "Noto Serif"; font-italic: true; font-size: 64px; color: Theme.ink; vertical-alignment: bottom; }
+                        Rectangle { y: parent.height - 2px; width: parent.width; height: 2px; border-radius: 1px; background: Theme.line; }
+                    }
+                }
+                Text { text: I18n.text("home.tagline", I18n.language); font-family: "Noto Serif"; font-italic: true; font-size: 20px; color: Theme.muted; horizontal-alignment: right; }
+            }
+            Heading { text: I18n.text("home.welcome", I18n.language); font-size: 28px; }
+            if root.error != "": Muted { text: root.error; color: Theme.ink; }
+            Rectangle {
+                vertical-stretch: 1;
+                for slot in 4: Rectangle {
+                    property <bool> filled: slot < root.profiles.length;
+                    property <length> info-width: min(200px, max(0px, (self.width - 160px) / 2));
+                    x: mod(slot, 2) * (parent.width + 16px) / 2; y: floor(slot / 2) * (parent.height + 16px) / 2;
+                    width: (parent.width - 16px) / 2; height: (parent.height - 16px) / 2;
+                    border-radius: 8px;
+                    background: card-touch.has-hover ? Theme.primary-hover : Theme.primary;
+                    Rectangle {
+                        x: 32px; y: (parent.height - 56px) / 2; width: 56px; height: 56px;
+                        if slot == 0: Path { width: 56px; height: 56px; viewbox-width: 48; viewbox-height: 48; commands: "M 24 5 L 44 41 L 4 41 Z"; stroke: Theme.ink; stroke-width: 4px; stroke-line-join: round; }
+                        if slot == 1: Rectangle { x: 5px; y: 5px; width: 46px; height: 46px; border-width: 4.5px; border-color: Theme.ink; }
+                        if slot == 2: Rectangle { x: 3px; y: 3px; width: 50px; height: 50px; border-radius: 25px; border-width: 4.5px; border-color: Theme.ink; }
+                        if slot == 3: Path { width: 56px; height: 56px; viewbox-width: 48; viewbox-height: 48; commands: "M 7 7 L 41 41 M 41 7 L 7 41"; stroke: Theme.ink; stroke-width: 4.5px; stroke-line-cap: round; }
+                    }
+                    if filled: Text { x: 112px; y: 0px; width: max(0px, parent.width - 112px - 32px - parent.info-width - 16px); height: parent.height; text: root.profiles[slot].name; font-size: 26px; color: Theme.ink; overflow: elide; vertical-alignment: center; }
+                    if filled: Rectangle {
+                        x: parent.width - 32px - self.width; y: (parent.height - self.height) / 2; width: parent.info-width; height: 76px;
+                        Text { x: 0px; y: 0px; width: parent.width; height: 40px; text: root.profiles[slot].caption; font-size: 16px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
+                        HorizontalLayout {
+                            x: parent.width - self.width; y: 48px; width: 100px; height: 28px; alignment: end; spacing: 4px;
+                            for i in root.profiles[slot].keys: Path { width: 28px; height: 28px; viewbox-width: 48; viewbox-height: 48; stroke: Theme.muted; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round;
+                                commands: "M 20 24 A 9 9 0 1 0 2 24 A 9 9 0 1 0 20 24 Z M 20 24 L 46 24 M 35 26 L 35 34 M 43 26 L 43 32"; }
+                        }
+                    }
+                    if !filled: Text { x: 112px; y: 0px; width: parent.width - 112px - 32px; height: parent.height; text: I18n.text("home.create", I18n.language); font-size: 22px; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                    card-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { I18n.activity(); if (filled) { root.action("unlock", root.profiles[slot].id); } else { root.action("create", ""); } }
+                    }
+                    accessible-role: button;
+                    accessible-label: filled ? root.profiles[slot].name : I18n.text("home.create", I18n.language);
+                    accessible-action-default => { if (filled) { root.action("unlock", root.profiles[slot].id); } else { root.action("create", ""); } }
+                }
+            }
+            Rectangle {
+                height: 80px; clip: false;
+                if root.home-drawer != 0: TouchArea {
+                    x: -parent.absolute-position.x; y: -parent.absolute-position.y; width: root.width; height: root.height;
+                    clicked => { root.home-drawer = 0; }
+                }
+                ExpandDrawer {
+                    right-edge: parent.width - 88px - 16px; full-width: 404px; label: I18n.text("home.language", I18n.language);
+                    open: root.home-drawer == 1; toggled => { root.home-drawer = root.home-drawer == 1 ? 0 : 1; }
+                    icon-commands: "M 24 4 A 20 20 0 1 0 24 44 A 20 20 0 1 0 24 4 Z M 24 4 A 9 20 0 1 0 24 44 A 9 20 0 1 0 24 4 Z M 4 24 L 44 24 M 8 13 Q 24 18 40 13 M 8 35 Q 24 30 40 35";
+                    HorizontalLayout {
+                        padding: 12px; spacing: 8px; alignment: end;
+                        for code[index] in [I18n.text("lang.zh", I18n.language), I18n.text("lang.en", I18n.language), I18n.text("lang.ja", I18n.language)]: Action {
+                            text: code; font-size: 18px; height-min: 56px; min-width: 92px; active: I18n.language == index;
+                            clicked => { root.action("language", index == 0 ? "zh-CN" : (index == 1 ? "en" : "ja")); }
+                        }
+                    }
+                }
+                ExpandDrawer {
+                    right-edge: parent.width; full-width: min(parent.width, 600px); label: I18n.text("home.settings", I18n.language);
+                    open: root.home-drawer == 2; toggled => { root.home-drawer = root.home-drawer == 2 ? 0 : 2; }
+                    icon-filled: true;
+                    icon-commands: "M 38.81 19.42 L 43.71 20.62 L 43.71 27.38 L 38.81 28.58 L 37.71 31.23 L 40.33 35.55 L 35.55 40.33 L 31.23 37.71 L 28.58 38.81 L 27.38 43.71 L 20.62 43.71 L 19.42 38.81 L 16.77 37.71 L 12.45 40.33 L 7.67 35.55 L 10.29 31.23 L 9.19 28.58 L 4.29 27.38 L 4.29 20.62 L 9.19 19.42 L 10.29 16.77 L 7.67 12.45 L 12.45 7.67 L 16.77 10.29 L 19.42 9.19 L 20.62 4.29 L 27.38 4.29 L 28.58 9.19 L 31.23 10.29 L 35.55 7.67 L 40.33 12.45 L 37.71 16.77 Z M 24 17 A 7 7 0 1 0 24 31 A 7 7 0 1 0 24 17 Z";
+                    VerticalLayout {
+                        padding: 14px; spacing: 6px; alignment: center;
+                        Muted { text: I18n.text("home.footer", I18n.language); overflow: elide; wrap: no-wrap; }
+                        Muted { text: root.data-path; font-size: 10px; overflow: elide; wrap: no-wrap; }
+                    }
+                }
+            }
+        }
+        if root.page == 2 && !root.busy: VerticalLayout {
+            padding: 48px; spacing: 20px;
+            HorizontalLayout {
+                height: 56px;
+                Action {
+                    text: I18n.text("common.back", I18n.language); font-size: 22px; height-min: 56px; min-width: 260px; accessible-label: I18n.text("common.back", I18n.language);
+                    clicked => { root.action("home", ""); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if root.error != "": Muted { text: root.error; color: Theme.ink; font-size: 16px; }
+            ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 16px;
+                    PasswordFields {
+                        rows: root.credentials; editable: false; shown: root.show-passwords; large: true;
+                        edited(index, field, value) => { root.credential-edited("auth", index, field, value); }
+                        accepted => { root.action("submit-auth", ""); }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+            ShowToggle { text: I18n.text("common.show_passwords", I18n.language); checked <=> root.show-passwords; toggled => { root.action("visibility", ""); } }
+            HorizontalLayout {
+                spacing: 16px;
+                Action {
+                    text: I18n.text("auth.delete_profile", I18n.language); font-size: 24px; height-min: 56px; min-width: 280px;
+                    accessible-label: I18n.text("auth.delete_profile", I18n.language);
+                    clicked => { root.action("delete-profile", ""); }
+                }
+                Action {
+                    text: I18n.text("auth.unlock_submit", I18n.language); font-size: 24px; height-min: 56px; horizontal-stretch: 1;
+                    accessible-label: I18n.text("auth.unlock_submit", I18n.language);
+                    clicked => { root.action("submit-auth", ""); }
+                }
+            }
+        }
+        if root.page == 1 && !root.busy: VerticalLayout {
+            padding: 48px; spacing: 20px;
+            HorizontalLayout {
+                height: 56px;
+                Action {
+                    text: I18n.text("common.back", I18n.language); font-size: 22px; height-min: 56px; min-width: 260px; accessible-label: I18n.text("common.back", I18n.language);
+                    clicked => { root.action("home", ""); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            if root.error != "": Muted { text: root.error; color: Theme.ink; font-size: 16px; }
+            ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                vertical-stretch: 1;
+                VerticalLayout {
+                    spacing: 16px;
+                    Field { hint: I18n.text("auth.name_hint", I18n.language); large: true; value <=> root.profile-name; edited(value) => { root.name-edited(value); } accepted => { root.action("submit-auth", ""); } }
+                    PasswordFields {
+                        rows: root.credentials; editable: true; shown: root.show-passwords;
+                        edited(index, field, value) => { root.credential-edited("auth", index, field, value); }
+                        remove(index) => { root.action("remove-auth", index); }
+                        accepted => { root.action("submit-auth", ""); }
+                    }
+                    HorizontalLayout {
+                        Action { text: "+ " + I18n.text("common.add_password", I18n.language); enabled: root.can-add-password; clicked => { root.action("add-password", "auth"); } }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                }
+            }
+            ShowToggle { text: I18n.text("common.show_passwords", I18n.language); checked <=> root.show-passwords; toggled => { root.action("visibility", ""); } }
+            Action {
+                text: I18n.text("auth.create_submit", I18n.language); font-size: 24px; height-min: 56px;
+                accessible-label: I18n.text("auth.create_submit", I18n.language);
+                clicked => { root.action("submit-auth", ""); }
+            }
+        }
+        if root.page == 3 && !root.busy: VerticalLayout {
+            spacing: 0px;
+            Rectangle {
+                height: 100px;
+                Rectangle { y: 0px; width: parent.width; height: 1px; background: Theme.line; }
+                Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Theme.line; }
+                profile-brand := Brand { x: 28px; y: 23px; width: 54px; height: 54px; }
+                Text { x: profile-brand.x + profile-brand.width + 28px; y: profile-brand.y + profile-brand.height - self.height; width: 465px - self.x - 12px; height: 44px; text: root.profile-title; font-family: "Noto Serif"; font-italic: true; font-size: 32px; color: Theme.ink; overflow: elide; vertical-alignment: bottom; }
+                Rectangle {
+                    x: 465px; y: 30px; height: 40px; width: parent.width - self.x - 28px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle { horizontal-stretch: 1; }
+                        Action { text: I18n.text("vault.security", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("security", ""); } }
+                        Action { text: I18n.text("vault.lock", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("lock", ""); } }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 0px; vertical-stretch: 1;
+                Rectangle {
+                    width: 345px; background: Theme.paper;
+                    VerticalLayout {
+                        padding-left: 17px; padding-right: 17px; padding-top: 25px; padding-bottom: 25px; spacing: 8px;
+                        ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                            vertical-stretch: 1;
+                            VerticalLayout { spacing: 6px; for row in root.platforms: Navigation { item: row; clicked => { root.action("filter", row.id); } } Rectangle { vertical-stretch: 1; } }
+                        }
+                    }
+                }
+                Rectangle {
+                    width: 290px; background: Theme.surface;
+                    Rectangle { x: 0px; width: 2px; height: parent.height; background: Theme.line; }
+                    Rectangle { x: parent.width - 1px; width: 1px; height: parent.height; background: Theme.line; }
+                    VerticalLayout {
+                        padding: 20px; padding-top: 25px; spacing: 12px;
+                        Heading { text: root.filter-title; font-size: 21px; }
+                        Rectangle { height: 1px; }
+                        Field { height: 40px; hint: I18n.text("vault.search", I18n.language); value <=> root.search; edited(value) => { root.search-edited(value); } }
+                        Action { secondary: true; enabled: root.can-add-account; text: I18n.text("vault.new", I18n.language); min-height: 40px; clicked => { root.action("new", ""); } }
+                        Rectangle { height: 8px; }
+                        Rectangle { height: 24px; Caption { text: root.item-count; font-size: 15px; x: 0px; width: parent.width; vertical-alignment: center; } }
+                        ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 5px;
+                                if root.accounts.length == 0: Muted { text: root.list-empty; }
+                                for account in root.accounts: Rectangle {
+                                    height: 46px; border-radius: 10px; background: account.selected ? Theme.selected : (account-touch.has-hover ? Theme.hover : transparent);
+                                    if account.selected: Rectangle { x: 0px; y: 12px; width: 3px; height: 22px; border-radius: 2px; background: Theme.ink; }
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 12px;
+                                        Text { text: account.title; color: Theme.ink; font-size: 16px; overflow: elide; vertical-alignment: center; }
+                                    }
+                                    account-touch := TouchArea { mouse-cursor: pointer; clicked => { root.action("select", account.id); } }
+                                    accessible-role: button; accessible-label: account.title; accessible-action-default => { root.action("select", account.id); }
+                                }
+                                Rectangle { vertical-stretch: 1; }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface;
+                    if !root.has-account: VerticalLayout {
+                        padding: 35px; alignment: center; spacing: 18px;
+                        Heading { text: I18n.text("detail.empty", I18n.language); font-size: 22px; horizontal-alignment: center; }
+                        Muted { text: I18n.text("detail.empty_hint", I18n.language); horizontal-alignment: center; }
+                        HorizontalLayout { alignment: center; Action { secondary: true; text: I18n.text("detail.first", I18n.language); clicked => { root.action("new", ""); } } }
+                    }
+                    if root.has-account: ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                        VerticalLayout {
+                            padding-left: 35px; padding-right: 35px; padding-top: 27px; padding-bottom: 27px; spacing: 10px; alignment: start;
+                            Rectangle {
+                              height: 68px;
+                              HorizontalLayout {
+                                y: 0px; height: 40px;
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 1; }
+                                Action { secondary: true; text: I18n.text("detail.delete", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("delete", ""); } }
+                                Action { secondary: true; text: I18n.text("detail.edit", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("edit", ""); } }
+                              }
+                              HorizontalLayout {
+                                y: 10px; height: 58px; width: parent.width - 240px; x: 0px;
+                                spacing: 22px;
+                                Rectangle {
+                                    width: 58px; height: 58px; border-radius: 14px; background: Theme.selected;
+                                    if root.detail-icon.width > 0: Image {
+                                        x: 12px; y: 12px; width: 34px; height: 34px; image-fit: contain;
+                                        source: root.detail-icon;
+                                    }
+                                    if root.detail-icon.width == 0: Text {
+                                        text: root.detail-glyph; font-family: "Segoe UI Symbol"; color: white; font-size: 26px; vertical-alignment: center; horizontal-alignment: center;
+                                    }
+                                }
+                                Heading { text: root.detail-title; font-size: 28px; vertical-alignment: center; }
+                              }
+                            }
+                            Rectangle { height: 12px; }
+
+                            for detail in root.details: Rectangle {
+                                min-height: max(72px, detail-value.preferred-height + 42px);
+                                border-color: Theme.line; border-width: 1.5px; border-radius: 10px; background: Theme.surface;
+                                HorizontalLayout {
+                                    padding-left: 18px; padding-right: 18px; padding-top: 14px; padding-bottom: 14px; spacing: 8px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1; spacing: 7px;
+                                        Text { text: detail.label; color: Theme.muted; font-size: 13px; font-family: "Noto Sans SC"; }
+                                        detail-value := LineBlock { lines: detail.lines; text-color: detail.filled ? Theme.ink : Theme.muted; }
+                                    }
+                                    if detail.filled: Action { secondary: true; font-family: "Noto Sans SC"; text: I18n.text("common.copy", I18n.language); clicked => { root.action("copy", detail.id); } }
+                                }
+                            }
+                            if root.detail-notes != "": Rectangle {
+                                min-height: max(72px, notes-value.preferred-height + 42px);
+                                border-color: Theme.line; border-width: 1.5px; border-radius: 10px; background: Theme.surface;
+                                HorizontalLayout {
+                                    padding-left: 18px; padding-right: 18px; padding-top: 14px; padding-bottom: 14px; spacing: 8px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1; spacing: 7px;
+                                        Text { text: I18n.text("field.notes", I18n.language); color: Theme.muted; font-size: 13px; font-family: "Noto Sans SC"; }
+                                        notes-value := LineBlock { lines: root.detail-notes-lines; text-color: Theme.ink; }
+                                    }
+                                    Action { secondary: true; font-family: "Noto Sans SC"; text: I18n.text("common.copy", I18n.language); clicked => { root.action("copy", "notes"); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if root.page == 4 || root.busy: VerticalLayout {
+            padding: 60px; alignment: center; spacing: 20px;
+            Heading { text: I18n.text(root.busy ? "busy.title" : "error.startup", I18n.language); horizontal-alignment: center; font-size: root.busy ? 45px : 30px; }
+            Muted { text: root.busy ? I18n.text("busy.hint", I18n.language) : root.error; horizontal-alignment: center; font-size: root.busy ? 25.2px : 14px; }
+            if !root.busy: Muted { text: I18n.text("error.path", I18n.language); horizontal-alignment: center; }
+        }
+        if root.dialog != 0 && !root.busy: Rectangle {
+            background: #00000055;
+            TouchArea { clicked => { keyboard.focus(); } }
+            Rectangle {
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                width: 668px; height: (root.dialog == 2 || root.dialog == 4) ? 245px : min(parent.height - 64px, root.dialog == 1 ? 760px : 720px);
+                background: Theme.surface; border-radius: 16px;
+                TouchArea { clicked => { keyboard.focus(); } }
+                VerticalLayout {
+                    padding: 24px; spacing: 12px;
+                    if root.dialog != 2 && root.dialog != 4 && !(root.dialog == 1 && root.new-editor): HorizontalLayout { Caption { text: I18n.text(root.dialog == 3 ? "security.tag" : (root.new-editor ? "editor.new_tag" : "editor.edit_tag"), I18n.language); visible: root.dialog != 2 && root.dialog != 4; horizontal-stretch: 1; vertical-alignment: center; } }
+                    Heading { text: I18n.text(root.dialog == 3 ? "security.title" : (root.dialog == 4 ? "delete_profile.title" : (root.dialog == 2 ? "delete.title" : (root.new-editor ? "editor.new" : "detail.edit"))), I18n.language); font-size: root.dialog == 4 ? 27px : 25px; }
+                    if root.dialog == 2 || root.dialog == 3 || root.dialog == 4: Muted { text: I18n.text(root.dialog == 4 ? "delete_profile.hint" : (root.dialog == 2 ? "delete.hint" : "security.hint"), I18n.language); font-size: root.dialog == 4 ? 19px : 13px; }
+                    if root.error != "": Muted { text: root.error; color: Theme.ink; }
+                    if root.dialog == 1: ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: 12px;
+                            Field { label: I18n.text("field.title", I18n.language); hint: I18n.text("editor.title_hint", I18n.language); value <=> root.edit-title; edited(value) => { root.editor-edited("title", value); } }
+                            Field { label: I18n.text("field.username", I18n.language); hint: I18n.text("common.optional", I18n.language); value <=> root.edit-username; edited(value) => { root.editor-edited("username", value); } }
+                            Field { label: I18n.text("field.email", I18n.language); hint: I18n.text("editor.email_hint", I18n.language); value <=> root.edit-email; edited(value) => { root.editor-edited("email", value); } }
+                            Field { label: I18n.text("field.phone", I18n.language); hint: I18n.text("common.optional", I18n.language); value <=> root.edit-phone; edited(value) => { root.editor-edited("phone", value); } }
+                            Field { label: I18n.text("field.password", I18n.language); hint: I18n.text("editor.password_hint", I18n.language); value <=> root.edit-password; edited(value) => { root.editor-edited("password", value); } }
+                            Field { label: I18n.text("field.website", I18n.language); hint: I18n.text("editor.website_hint", I18n.language); value <=> root.edit-website; edited(value) => { root.editor-edited("website", value); } }
+                            AreaField { label: I18n.text("field.two_factor", I18n.language); hint: I18n.text("editor.two_factor_hint", I18n.language); value <=> root.edit-two-factor; edited(value) => { root.editor-edited("two_factor", value); } }
+                            AreaField { label: I18n.text("field.notes", I18n.language); hint: I18n.text("editor.notes_hint", I18n.language); value <=> root.edit-notes; edited(value) => { root.editor-edited("notes", value); } }
+                            Rectangle { vertical-stretch: 1; }
+                        }
+                    }
+                    if root.dialog == 3: ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            spacing: 15px;
+                            Text { text: I18n.text("security.current", I18n.language); font-weight: 600; color: Theme.ink; }
+                            PasswordFields { on-surface: true; rows: root.current-passwords; edited(index, field, value) => { root.credential-edited("current", index, field, value); } }
+                            Rectangle { height: 1px; background: Theme.line; }
+                            Text { text: I18n.text("security.new", I18n.language); font-weight: 600; color: Theme.ink; }
+                            PasswordFields { on-surface: true; rows: root.replacement-passwords; editable: true; edited(index, field, value) => { root.credential-edited("replacement", index, field, value); } remove(index) => { root.action("remove-replacement", index); } }
+                            Action { secondary: true; text: I18n.text("common.add_password", I18n.language); enabled: root.can-add-replacement; clicked => { root.action("add-password", "replacement"); } }
+                            Rectangle { vertical-stretch: 1; }
+                        }
+                    }
+                    if root.dialog == 4: HorizontalLayout {
+                        Action { secondary: true; text: I18n.text("common.cancel", I18n.language); min-width: 140px; max-width: 140px; height-min: 48px; font-size: 16px; clicked => { root.action("cancel", ""); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        Action { secondary: true; text: I18n.text("auth.delete_profile", I18n.language); min-width: 140px; max-width: 140px; height-min: 48px; font-size: 16px; clicked => { root.action("confirm-delete-profile", ""); } }
+                    }
+                    if root.dialog != 4 && root.dialog != 1: Rectangle { height: 1px; background: Theme.line; }
+                    if root.dialog != 4: HorizontalLayout {
+                        Action { secondary: true; text: I18n.text("common.cancel", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("cancel", ""); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        Action { secondary: true; text: I18n.text(root.dialog == 3 ? "security.submit" : (root.dialog == 4 ? "auth.delete_profile" : (root.dialog == 2 ? "detail.delete" : "common.save")), I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action(root.dialog == 3 ? "submit-security" : (root.dialog == 4 ? "confirm-delete-profile" : (root.dialog == 2 ? "confirm-delete" : "save")), ""); } }
+                    }
+                }
+            }
+        }
+        if root.error != "" && root.page == 3 && root.dialog == 0 && !root.busy: Rectangle {
+            background: #00000044; TouchArea { clicked => { keyboard.focus(); } }
+            Rectangle {
+                width: 480px; height: 230px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; background: Theme.surface; border-radius: 16px;
+                VerticalLayout { padding: 26px; spacing: 18px; Heading { text: I18n.text("error.title", I18n.language); font-size: 24px; } Muted { text: root.error; font-size: 14px; } Action { secondary: true; text: I18n.text("common.close", I18n.language); clicked => { root.action("dismiss-error", ""); } } }
+            }
+        }
+        if root.confirm-exit: Rectangle {
+            background: #00000066; TouchArea { clicked => { keyboard.focus(); } }
+            Rectangle {
+                width: 500px; height: 250px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; background: Theme.surface; border-radius: 16px;
+                VerticalLayout {
+                    padding: 26px; spacing: 18px;
+                    Heading { text: I18n.text("exit.title", I18n.language); font-size: 24px; }
+                    Muted { text: I18n.text(root.busy ? "exit.busy" : "exit.unsaved", I18n.language); font-size: 14px; }
+                    HorizontalLayout {
+                        Action { secondary: true; text: I18n.text("exit.continue", I18n.language); clicked => { root.action("continue", ""); } }
+                        Action { secondary: true; visible: !root.busy; text: I18n.text("exit.discard", I18n.language); clicked => { root.action("exit", ""); } }
+                    }
+                }
+            }
+        }
+        if root.notice != "": Rectangle {
+            x: (parent.width - self.width) / 2; y: parent.height - self.height - 52px; width: min(parent.width - 80px, toast.preferred-width + 44px); height: 44px;
+            background: Theme.selected; border-radius: 9px;
+            toast := Text { text: root.notice; color: white; font-size: 12px; horizontal-alignment: center; vertical-alignment: center; overflow: elide; }
+        }
+    }
+}
