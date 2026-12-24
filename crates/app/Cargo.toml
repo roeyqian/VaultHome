@@ -1,0 +1,16 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+description.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "VaultHome"
+path = "src/main.rs"
+
+[dependencies]
+vaulthomecore.workspace = true
+
+[build-dependencies]
+winresource.workspace = true

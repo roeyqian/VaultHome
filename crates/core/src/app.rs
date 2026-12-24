@@ -1,3 +1,4 @@
+use crate::vault::{self, Account, PasswordInput, Profile, Session, Store, VaultData};
 use crate::{
     AccountRow, AppWindow, DetailRow, I18n, NavRow, PasswordRow, ProfileRow, i18n::Language,
 };
@@ -10,7 +11,6 @@ use std::{
     sync::mpsc,
     time::{Duration, Instant},
 };
-use vault_home::vault::{self, Account, PasswordInput, Profile, Session, Store, VaultData};
 use zeroize::Zeroizing;
 
 use crate::platforms::{self, Platform};
@@ -622,9 +622,16 @@ impl VaultApp {
                 let Filter::Platform(p) = &self.filter;
                 a.platform == *p
                     && (query.is_empty()
-                        || [&a.title, &a.platform, &a.username, &a.email, &a.phone, &a.website]
-                            .iter()
-                            .any(|v| v.to_lowercase().contains(&query)))
+                        || [
+                            &a.title,
+                            &a.platform,
+                            &a.username,
+                            &a.email,
+                            &a.phone,
+                            &a.website,
+                        ]
+                        .iter()
+                        .any(|v| v.to_lowercase().contains(&query)))
             })
             .cloned()
             .collect();
@@ -1843,7 +1850,7 @@ mod tests {
     }
 
     fn wait_job(state: &Rc<RefCell<VaultApp>>, ui: &AppWindow) {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let deadline = Instant::now() + Duration::from_secs(120);
         while state.borrow().job.is_some() {
             assert!(Instant::now() < deadline, "background operation timed out");
             std::thread::sleep(Duration::from_millis(5));

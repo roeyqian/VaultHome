@@ -452,7 +452,7 @@ export component AppWindow inherits Window {
                         accepted => { root.action("submit-auth", ""); }
                     }
                     HorizontalLayout {
-                        Action { text: "+ " + I18n.text("common.add_password", I18n.language); enabled: root.can-add-password; clicked => { root.action("add-password", "auth"); } }
+                        Action { text: I18n.text("common.add_password", I18n.language); enabled: root.can-add-password; clicked => { root.action("add-password", "auth"); } }
                         Rectangle { horizontal-stretch: 1; }
                     }
                     Rectangle { vertical-stretch: 1; }

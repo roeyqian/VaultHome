@@ -99,7 +99,7 @@ Argon2id 固定使用 2048 MiB 内存和 8 轮迭代。单次派生需要约 2 G
 
 敏感模型、密码输入和原始序列化缓冲区使用 `zeroize` 清理；操作系统剪贴板历史、内存交换、崩溃转储和 GUI/系统内部的临时副本不在这一保证范围内。当前是尚未经过独立安全审计的首个实现。
 
-界面采用黑色与深灰色配色、360 / 290 像素侧栏、圆角卡片及三栏结构。界面默认使用 Noto Serif SC Bold，字体文件 `assets/fonts/notoserif-sc-bold.otf` 随程序嵌入；未覆盖的字符使用系统字体回退。
+界面采用黑色与深灰色配色、360 / 290 像素侧栏、圆角卡片及三栏结构。界面默认使用 Noto Serif SC Bold，字体文件 `crates/core/assets/fonts/notoserif-sc-bold.otf` 随程序嵌入；未覆盖的字符使用系统字体回退。
 
 ## 界面与语言
 
@@ -115,11 +115,12 @@ cargo run --release -- --lang ja
 cargo run --release -- --lang zh-CN
 ```
 
-- `gui/app.slint`：声明式布局、复用控件、键盘与交互绑定。
-- `src/app.rs`：UI 状态、业务操作、后台任务及敏感界面数据清理。
-- `src/i18n.rs`：翻译键查询、命名参数替换、存储错误的翻译适配。
-- `assets/lang/zh-CN.json`、`assets/lang/en.json`、`assets/lang/ja.json`：随程序编译的三语翻译表。
-- `build.rs`：通过 slint-build 编译界面。
+- `crates/app/src/main.rs`、`crates/app/build.rs`：桌面可执行入口与 Windows 图标资源编译。
+- `crates/core/gui/app.slint`：声明式布局、复用控件、键盘与交互绑定。
+- `crates/core/src/app.rs`：UI 状态、业务操作、后台任务及敏感界面数据清理。
+- `crates/core/src/i18n.rs`：翻译键查询、命名参数替换、存储错误的翻译适配。
+- `crates/core/assets/lang/zh-CN.json`、`crates/core/assets/lang/en.json`、`crates/core/assets/lang/ja.json`：随程序编译的三语翻译表。
+- `crates/core/build.rs`：通过 slint-build 编译界面。
 
 文案使用稳定的语义键，例如 `common.save`、`auth.unlock_submit`、`error.authentication`；带参数文案使用 `{count}`、`{path}` 等命名占位符。新增文案时同步更新三份 JSON；测试会检查键和占位符一致性。系统文件错误的详细原因由操作系统提供，其语言取决于系统设置。
 

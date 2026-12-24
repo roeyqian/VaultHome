@@ -3,30 +3,6 @@
 version = 4
 
 [[package]]
-name = "VaultHome"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "argon2",
- "chacha20poly1305",
- "chrono",
- "directories",
- "i-slint-backend-testing",
- "image",
- "rand",
- "serde",
- "serde_json",
- "slint",
- "slint-build",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "uuid",
- "winresource",
- "zeroize",
-]
-
-[[package]]
 name = "ab_glyph"
 version = "0.2.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -244,6 +220,14 @@ name = "anstyle"
 version = "1.0.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000"
+
+[[package]]
+name = "app"
+version = "0.1.0"
+dependencies = [
+ "core",
+ "winresource",
+]
 
 [[package]]
 name = "arboard"
@@ -878,6 +862,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "633458d4ef8c78b72454de2d54fd6ab2e60f9e02be22f3c6104cdc8a4e0fceb9"
 dependencies = [
  "unicode-segmentation",
+]
+
+[[package]]
+name = "core"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "argon2",
+ "chacha20poly1305",
+ "chrono",
+ "directories",
+ "i-slint-backend-testing",
+ "image",
+ "rand",
+ "serde",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "uuid",
+ "zeroize",
 ]
 
 [[package]]

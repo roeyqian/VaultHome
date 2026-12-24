@@ -1,5 +1,5 @@
+use crate::vault::VaultError;
 use std::{collections::BTreeMap, sync::OnceLock};
-use vault_home::vault::VaultError;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Language {
     #[default]

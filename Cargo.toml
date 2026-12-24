@@ -1,34 +1,32 @@
-[package]
-name = "VaultHome"
+[workspace]
+members = ["crates/app", "crates/core"]
+resolver = "3"
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
 description = "A local, encrypted account vault with all-passwords-required unlocking"
 license = "MIT"
 
-[lib]
-name = "vault_home"
-
-[dependencies]
+[workspace.dependencies]
+vaulthomecore = { package = "core", path = "crates/core" }
+arboard = { version = "3", default-features = false }
 argon2 = { version = "0.5.3", features = ["zeroize"] }
 chacha20poly1305 = "0.10.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
 directories = "6"
-slint = { version = "=1.18.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-2", "accessibility", "unstable-winit-030"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 rand = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = { version = "1.2.1", features = ["preserve_order"] }
-arboard = { version = "3", default-features = false }
+slint = { version = "=1.18.1", default-features = false, features = ["std", "backend-winit", "renderer-software", "compat-1-2", "accessibility", "unstable-winit-030"] }
 tempfile = "3"
 thiserror = "2"
+toml = { version = "1.2.1", features = ["preserve_order"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 zeroize = { version = "1", features = ["derive"] }
 
-[dev-dependencies]
 i-slint-backend-testing = "=1.18.1"
-
-[build-dependencies]
 slint-build = "=1.18.1"
 winresource = "0.1.34"
 
@@ -41,8 +39,3 @@ opt-level = 3
 
 [profile.dev.package.blake2]
 opt-level = 3
-
-[[bin]]
-name = "VaultHome"
-path = "src/main.rs"
-
