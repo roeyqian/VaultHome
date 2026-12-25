@@ -50,19 +50,19 @@ component Action inherits Rectangle {
     in property <length> font-size: 13px;
     in property <string> font-family: "Noto Serif SC";
     in property <length> height-min: 36px;
+    out property <length> text-width: label.preferred-width;
     callback clicked();
     min-width: label.preferred-width + 24px; min-height: root.height-min; max-height: self.min-height; horizontal-stretch: 0; vertical-stretch: 0;
     border-radius: 8px;
-    background: touch.has-hover ? (root.secondary ? Theme.secondary-hover : Theme.primary-hover) : (root.secondary ? Theme.secondary : Theme.primary);
+    background: root.active ? Theme.ink : (touch.has-hover ? (root.secondary ? Theme.secondary-hover : Theme.primary-hover) : (root.secondary ? Theme.secondary : Theme.primary));
     opacity: root.enabled ? 1 : 0.4;
-    label := Text { text: root.text; color: Theme.ink; font-size: root.font-size; horizontal-alignment: center; vertical-alignment: center; font-family: root.font-family; }
+    label := Text { text: root.text; color: root.active ? black : Theme.ink; font-size: root.font-size; horizontal-alignment: center; vertical-alignment: center; font-family: root.font-family; }
     touch := TouchArea {
         enabled: root.enabled; mouse-cursor: pointer;
         clicked => { I18n.activity(); root.clicked(); }
     }
     accessible-role: button; accessible-label: root.text; accessible-enabled: root.enabled;
     accessible-action-default => { if (root.enabled) { I18n.activity(); root.clicked(); } }
-    border-width: root.active ? 2px : 0px; border-color: Theme.ink;
 }
 component Field inherits VerticalLayout {
     in property <string> label;
@@ -244,7 +244,7 @@ export component AppWindow inherits Window {
     title: I18n.text("app.name", I18n.language); min-width: 0px; min-height: 0px;
     default-font-family: "Noto Serif SC"; default-font-size: 14px; background: root.repaint-flip ? #101011 : Theme.canvas;
     in property <bool> repaint-flip;
-    in-out property <int> home-drawer; // 0 关闭, 1 语言, 2 设置
+    in-out property <int> home-drawer; // 0 关闭, 1 语言
     in property <int> page;
     in property <int> dialog;
     in property <bool> busy;
@@ -322,13 +322,44 @@ export component AppWindow inherits Window {
                 }
                 Text { text: I18n.text("home.tagline", I18n.language); font-family: "Noto Serif"; font-italic: true; font-size: 20px; color: Theme.muted; horizontal-alignment: right; }
             }
-            Heading { text: I18n.text("home.welcome", I18n.language); font-size: 28px; }
+            Rectangle {
+                height: 80px; clip: false;
+                if root.home-drawer != 0: TouchArea {
+                    x: -parent.absolute-position.x; y: -parent.absolute-position.y; width: root.width; height: root.height;
+                    clicked => { root.home-drawer = 0; }
+                }
+                ExpandDrawer {
+                    right-edge: parent.width; full-width: min(parent.width, lang-row.preferred-width + 88px); label: I18n.text("home.language", I18n.language);
+                    open: root.home-drawer == 1; toggled => { root.home-drawer = root.home-drawer == 1 ? 0 : 1; }
+                    icon-commands: "M 24 4 A 20 20 0 1 0 24 44 A 20 20 0 1 0 24 4 Z M 24 4 A 9 20 0 1 0 24 44 A 9 20 0 1 0 24 4 Z M 4 24 L 44 24 M 8 13 Q 24 18 40 13 M 8 35 Q 24 30 40 35";
+                    lang-row := HorizontalLayout {
+                        property <length> m0: (120px - b0.text-width) / 2;
+                        property <length> m1: (120px - b1.text-width) / 2;
+                        property <length> m2: (120px - b2.text-width) / 2;
+                        property <length> text-gap: max(self.m0 + self.m1, self.m1 + self.m2) + 12px;
+                        padding: 12px; spacing: 0px; alignment: end;
+                        b0 := Action {
+                            text: I18n.text("lang.zh", I18n.language); font-size: 22px; width: 120px; height-min: 56px; active: I18n.language == 0;
+                            clicked => { root.action("language", "zh-CN"); }
+                        }
+                        Rectangle { width: lang-row.text-gap - lang-row.m0 - lang-row.m1; }
+                        b1 := Action {
+                            text: I18n.text("lang.en", I18n.language); font-size: 22px; width: 120px; height-min: 56px; active: I18n.language == 1;
+                            clicked => { root.action("language", "en"); }
+                        }
+                        Rectangle { width: lang-row.text-gap - lang-row.m1 - lang-row.m2; }
+                        b2 := Action {
+                            text: I18n.text("lang.ja", I18n.language); font-size: 22px; width: 120px; height-min: 56px; active: I18n.language == 2;
+                            clicked => { root.action("language", "ja"); }
+                        }
+                    }
+                }
+            }
             if root.error != "": Muted { text: root.error; color: Theme.ink; }
             Rectangle {
                 vertical-stretch: 1;
                 for slot in 4: Rectangle {
                     property <bool> filled: slot < root.profiles.length;
-                    property <length> info-width: min(200px, max(0px, (self.width - 160px) / 2));
                     x: mod(slot, 2) * (parent.width + 16px) / 2; y: floor(slot / 2) * (parent.height + 16px) / 2;
                     width: (parent.width - 16px) / 2; height: (parent.height - 16px) / 2;
                     border-radius: 8px;
@@ -340,17 +371,29 @@ export component AppWindow inherits Window {
                         if slot == 2: Rectangle { x: 3px; y: 3px; width: 50px; height: 50px; border-radius: 25px; border-width: 4.5px; border-color: Theme.ink; }
                         if slot == 3: Path { width: 56px; height: 56px; viewbox-width: 48; viewbox-height: 48; commands: "M 7 7 L 41 41 M 41 7 L 7 41"; stroke: Theme.ink; stroke-width: 4.5px; stroke-line-cap: round; }
                     }
-                    if filled: Text { x: 112px; y: 0px; width: max(0px, parent.width - 112px - 32px - parent.info-width - 16px); height: parent.height; text: root.profiles[slot].name; font-size: 26px; color: Theme.ink; overflow: elide; vertical-alignment: center; }
-                    if filled: Rectangle {
-                        x: parent.width - 32px - self.width; y: (parent.height - self.height) / 2; width: parent.info-width; height: 76px;
-                        Text { x: 0px; y: 0px; width: parent.width; height: 40px; text: root.profiles[slot].caption; font-size: 16px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; wrap: word-wrap; overflow: elide; }
-                        HorizontalLayout {
-                            x: parent.width - self.width; y: 48px; width: 100px; height: 28px; alignment: end; spacing: 4px;
-                            for i in root.profiles[slot].keys: Path { width: 28px; height: 28px; viewbox-width: 48; viewbox-height: 48; stroke: Theme.muted; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round;
-                                commands: "M 20 24 A 9 9 0 1 0 2 24 A 9 9 0 1 0 20 24 Z M 20 24 L 46 24 M 35 26 L 35 34 M 43 26 L 43 32"; }
+                    if filled: HorizontalLayout {
+                        x: 112px; y: 0px; width: max(0px, parent.width - 112px - 32px); height: parent.height;
+                        spacing: 16px;
+                        Text {
+                            horizontal-stretch: 1; min-width: 0px; height: parent.height;
+                            text: root.profiles[slot].name; font-size: 28px; color: Theme.ink; overflow: elide; vertical-alignment: center;
+                        }
+                        Rectangle {
+                            horizontal-stretch: 0;
+                            width: min(max(caption-text.preferred-width, root.profiles[slot].keys * 32px), max(0px, parent.width - 120px));
+                            height: parent.height;
+                            Rectangle {
+                                x: 0px; y: (parent.height - self.height) / 2; width: parent.width; height: 76px;
+                                caption-text := Text { x: 0px; y: 0px; width: parent.width; height: 40px; text: root.profiles[slot].caption; font-size: 18px; color: Theme.muted; horizontal-alignment: right; vertical-alignment: center; wrap: no-wrap; overflow: elide; }
+                                HorizontalLayout {
+                                    x: 0px; y: 48px; width: parent.width; height: 28px; alignment: end; spacing: 4px;
+                                    for i in root.profiles[slot].keys: Path { width: 28px; height: 28px; viewbox-width: 48; viewbox-height: 48; stroke: Theme.muted; stroke-width: 2px; stroke-line-cap: round; stroke-line-join: round;
+                                        commands: "M 20 24 A 9 9 0 1 0 2 24 A 9 9 0 1 0 20 24 Z M 20 24 L 46 24 M 35 26 L 35 34 M 43 26 L 43 32"; }
+                                }
+                            }
                         }
                     }
-                    if !filled: Text { x: 112px; y: 0px; width: parent.width - 112px - 32px; height: parent.height; text: I18n.text("home.create", I18n.language); font-size: 22px; color: Theme.ink; vertical-alignment: center; overflow: elide; }
+                    if !filled: Text { x: 112px; y: 0px; width: parent.width - 112px - 32px; height: parent.height; text: I18n.text("home.create", I18n.language); font-size: 24px; color: Theme.ink; vertical-alignment: center; overflow: elide; }
                     card-touch := TouchArea {
                         mouse-cursor: pointer;
                         clicked => { I18n.activity(); if (filled) { root.action("unlock", root.profiles[slot].id); } else { root.action("create", ""); } }
@@ -358,36 +401,6 @@ export component AppWindow inherits Window {
                     accessible-role: button;
                     accessible-label: filled ? root.profiles[slot].name : I18n.text("home.create", I18n.language);
                     accessible-action-default => { if (filled) { root.action("unlock", root.profiles[slot].id); } else { root.action("create", ""); } }
-                }
-            }
-            Rectangle {
-                height: 80px; clip: false;
-                if root.home-drawer != 0: TouchArea {
-                    x: -parent.absolute-position.x; y: -parent.absolute-position.y; width: root.width; height: root.height;
-                    clicked => { root.home-drawer = 0; }
-                }
-                ExpandDrawer {
-                    right-edge: parent.width - 88px - 16px; full-width: 404px; label: I18n.text("home.language", I18n.language);
-                    open: root.home-drawer == 1; toggled => { root.home-drawer = root.home-drawer == 1 ? 0 : 1; }
-                    icon-commands: "M 24 4 A 20 20 0 1 0 24 44 A 20 20 0 1 0 24 4 Z M 24 4 A 9 20 0 1 0 24 44 A 9 20 0 1 0 24 4 Z M 4 24 L 44 24 M 8 13 Q 24 18 40 13 M 8 35 Q 24 30 40 35";
-                    HorizontalLayout {
-                        padding: 12px; spacing: 8px; alignment: end;
-                        for code[index] in [I18n.text("lang.zh", I18n.language), I18n.text("lang.en", I18n.language), I18n.text("lang.ja", I18n.language)]: Action {
-                            text: code; font-size: 18px; height-min: 56px; min-width: 92px; active: I18n.language == index;
-                            clicked => { root.action("language", index == 0 ? "zh-CN" : (index == 1 ? "en" : "ja")); }
-                        }
-                    }
-                }
-                ExpandDrawer {
-                    right-edge: parent.width; full-width: min(parent.width, 600px); label: I18n.text("home.settings", I18n.language);
-                    open: root.home-drawer == 2; toggled => { root.home-drawer = root.home-drawer == 2 ? 0 : 2; }
-                    icon-filled: true;
-                    icon-commands: "M 38.81 19.42 L 43.71 20.62 L 43.71 27.38 L 38.81 28.58 L 37.71 31.23 L 40.33 35.55 L 35.55 40.33 L 31.23 37.71 L 28.58 38.81 L 27.38 43.71 L 20.62 43.71 L 19.42 38.81 L 16.77 37.71 L 12.45 40.33 L 7.67 35.55 L 10.29 31.23 L 9.19 28.58 L 4.29 27.38 L 4.29 20.62 L 9.19 19.42 L 10.29 16.77 L 7.67 12.45 L 12.45 7.67 L 16.77 10.29 L 19.42 9.19 L 20.62 4.29 L 27.38 4.29 L 28.58 9.19 L 31.23 10.29 L 35.55 7.67 L 40.33 12.45 L 37.71 16.77 Z M 24 17 A 7 7 0 1 0 24 31 A 7 7 0 1 0 24 17 Z";
-                    VerticalLayout {
-                        padding: 14px; spacing: 6px; alignment: center;
-                        Muted { text: I18n.text("home.footer", I18n.language); overflow: elide; wrap: no-wrap; }
-                        Muted { text: root.data-path; font-size: 10px; overflow: elide; wrap: no-wrap; }
-                    }
                 }
             }
         }
