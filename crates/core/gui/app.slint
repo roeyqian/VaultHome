@@ -143,6 +143,7 @@ component PasswordFields inherits VerticalLayout {
     in property <bool> editable;
     in property <bool> shown;
     in property <bool> large;
+    in property <bool> large-actions;
     in property <bool> on-surface;
     callback edited(int, string, string);
     callback remove(int);
@@ -170,7 +171,13 @@ component PasswordFields inherits VerticalLayout {
         }
         if root.editable && root.rows.length > 1: HorizontalLayout {
             Rectangle { horizontal-stretch: 1; }
-            Action { secondary: root.on-surface; text: I18n.text("common.remove", I18n.language); clicked => { root.remove(index); } }
+            Action {
+                secondary: root.on-surface; text: I18n.text("common.remove", I18n.language);
+                font-size: root.large-actions ? 22px : 13px;
+                height-min: root.large-actions ? 56px : 36px;
+                min-width: root.large-actions ? 260px : self.text-width + 24px;
+                clicked => { root.remove(index); }
+            }
         }
     }
 }
@@ -463,13 +470,16 @@ export component AppWindow inherits Window {
                     spacing: 16px;
                     Field { hint: I18n.text("auth.name_hint", I18n.language); large: true; value <=> root.profile-name; edited(value) => { root.name-edited(value); } accepted => { root.action("submit-auth", ""); } }
                     PasswordFields {
-                        rows: root.credentials; editable: true; shown: root.show-passwords;
+                        rows: root.credentials; editable: true; shown: root.show-passwords; large-actions: true;
                         edited(index, field, value) => { root.credential-edited("auth", index, field, value); }
                         remove(index) => { root.action("remove-auth", index); }
                         accepted => { root.action("submit-auth", ""); }
                     }
                     HorizontalLayout {
-                        Action { text: I18n.text("common.add_password", I18n.language); enabled: root.can-add-password; clicked => { root.action("add-password", "auth"); } }
+                        Action {
+                            text: I18n.text("common.add_password", I18n.language); font-size: 22px; height-min: 56px; min-width: 260px;
+                            enabled: root.can-add-password; clicked => { root.action("add-password", "auth"); }
+                        }
                         Rectangle { horizontal-stretch: 1; }
                     }
                     Rectangle { vertical-stretch: 1; }
