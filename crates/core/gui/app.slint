@@ -200,7 +200,10 @@ component ExpandDrawer inherits Rectangle {
     Rectangle {
         visible: root.width > root.button-size + 1px;
         x: parent.width - root.full-width; width: root.full-width - root.button-size; height: parent.height;
-        @children
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
     }
     Rectangle {
         x: parent.width - root.button-size; width: root.button-size; height: parent.height;
@@ -329,7 +332,8 @@ export component AppWindow inherits Window {
                     clicked => { root.home-drawer = 0; }
                 }
                 ExpandDrawer {
-                    right-edge: parent.width; full-width: min(parent.width, lang-row.preferred-width + 88px); label: I18n.text("home.language", I18n.language);
+                    height: (profile-grid.height - 16px) / 2; button-size: self.height; y: parent.height - self.height;
+                    right-edge: parent.width; full-width: min(parent.width, lang-row.preferred-width + self.button-size); label: I18n.text("home.language", I18n.language);
                     open: root.home-drawer == 1; toggled => { root.home-drawer = root.home-drawer == 1 ? 0 : 1; }
                     icon-commands: "M 24 4 A 20 20 0 1 0 24 44 A 20 20 0 1 0 24 4 Z M 24 4 A 9 20 0 1 0 24 44 A 9 20 0 1 0 24 4 Z M 4 24 L 44 24 M 8 13 Q 24 18 40 13 M 8 35 Q 24 30 40 35";
                     lang-row := HorizontalLayout {
@@ -356,7 +360,7 @@ export component AppWindow inherits Window {
                 }
             }
             if root.error != "": Muted { text: root.error; color: Theme.ink; }
-            Rectangle {
+            profile-grid := Rectangle {
                 vertical-stretch: 1;
                 for slot in 4: Rectangle {
                     property <bool> filled: slot < root.profiles.length;
@@ -407,9 +411,9 @@ export component AppWindow inherits Window {
         if root.page == 2 && !root.busy: VerticalLayout {
             padding: 48px; spacing: 20px;
             HorizontalLayout {
-                height: 56px;
+                height: 64px;
                 Action {
-                    text: I18n.text("common.back", I18n.language); font-size: 22px; height-min: 56px; min-width: 260px; accessible-label: I18n.text("common.back", I18n.language);
+                    text: I18n.text("common.back", I18n.language); font-size: 22px; height-min: 64px; min-width: 260px; accessible-label: I18n.text("common.back", I18n.language);
                     clicked => { root.action("home", ""); }
                 }
                 Rectangle { horizontal-stretch: 1; }
@@ -431,12 +435,12 @@ export component AppWindow inherits Window {
             HorizontalLayout {
                 spacing: 16px;
                 Action {
-                    text: I18n.text("auth.delete_profile", I18n.language); font-size: 24px; height-min: 56px; min-width: 280px;
+                    text: I18n.text("auth.delete_profile", I18n.language); font-size: 24px; height-min: 64px; min-width: 280px;
                     accessible-label: I18n.text("auth.delete_profile", I18n.language);
                     clicked => { root.action("delete-profile", ""); }
                 }
                 Action {
-                    text: I18n.text("auth.unlock_submit", I18n.language); font-size: 24px; height-min: 56px; horizontal-stretch: 1;
+                    text: I18n.text("auth.unlock_submit", I18n.language); font-size: 24px; height-min: 64px; horizontal-stretch: 1;
                     accessible-label: I18n.text("auth.unlock_submit", I18n.language);
                     clicked => { root.action("submit-auth", ""); }
                 }
