@@ -145,6 +145,8 @@ component PasswordFields inherits VerticalLayout {
     in property <bool> large;
     in property <bool> large-actions;
     in property <bool> on-surface;
+    in property <length> remove-width: 0px;
+    in property <length> remove-height: 0px;
     callback edited(int, string, string);
     callback remove(int);
     callback accepted();
@@ -153,19 +155,19 @@ component PasswordFields inherits VerticalLayout {
     for row[index] in root.rows: VerticalLayout {
         spacing: 12px; alignment: start; vertical-stretch: 0;
         if root.editable: Field {
-            hint: I18n.text("auth.alias_hint", I18n.language); value: row.alias; large: true;
+            hint: I18n.text("auth.alias_hint", I18n.language); value: row.alias; large: root.large;
             edited(value) => { root.edited(index, "alias", value); }
         }
         Field {
             label: root.editable ? "" : row.alias;
             hint: root.editable ? I18n.text("auth.password_hint", I18n.language) : I18n.text("auth.enter_hint", I18n.language);
-            secret: !root.shown; value: row.password; large: root.large || root.editable;
+            secret: !root.shown; value: row.password; large: root.large;
             edited(value) => { root.edited(index, "password", value); }
             accepted => { root.accepted(); }
         }
         if root.editable: Field {
             hint: I18n.text("auth.confirm_hint", I18n.language);
-            value: row.confirm; secret: !root.shown; large: true;
+            value: row.confirm; secret: !root.shown; large: root.large;
             edited(value) => { root.edited(index, "confirm", value); }
             accepted => { root.accepted(); }
         }
@@ -174,8 +176,8 @@ component PasswordFields inherits VerticalLayout {
             Action {
                 secondary: root.on-surface; text: I18n.text("common.remove", I18n.language);
                 font-size: root.large-actions ? 22px : 13px;
-                height-min: root.large-actions ? 56px : 36px;
-                min-width: root.large-actions ? 260px : self.text-width + 24px;
+                height-min: root.remove-height > 0px ? root.remove-height : (root.large-actions ? 56px : 36px);
+                min-width: root.remove-width > 0px ? root.remove-width : (root.large-actions ? 260px : self.text-width + 24px);
                 clicked => { root.remove(index); }
             }
         }
@@ -306,6 +308,9 @@ export component AppWindow inherits Window {
     callback search-edited(string);
     callback name-edited(string);
     callback activity();
+    security-cancel-measure := Text { visible: false; text: I18n.text("common.cancel", I18n.language); font-size: 15px; font-family: "Noto Serif SC"; }
+    security-submit-measure := Text { visible: false; text: I18n.text("security.submit", I18n.language); font-size: 15px; font-family: "Noto Serif SC"; }
+    property <length> security-button-width: max(100px, max(security-cancel-measure.preferred-width, security-submit-measure.preferred-width) + 24px) + 30px;
     forward-focus: keyboard;
     keyboard := FocusScope {
         focus-on-click: false;
@@ -470,7 +475,7 @@ export component AppWindow inherits Window {
                     spacing: 16px;
                     Field { hint: I18n.text("auth.name_hint", I18n.language); large: true; value <=> root.profile-name; edited(value) => { root.name-edited(value); } accepted => { root.action("submit-auth", ""); } }
                     PasswordFields {
-                        rows: root.credentials; editable: true; shown: root.show-passwords; large-actions: true;
+                        rows: root.credentials; editable: true; shown: root.show-passwords; large: true; large-actions: true;
                         edited(index, field, value) => { root.credential-edited("auth", index, field, value); }
                         remove(index) => { root.action("remove-auth", index); }
                         accepted => { root.action("submit-auth", ""); }
@@ -505,8 +510,8 @@ export component AppWindow inherits Window {
                     HorizontalLayout {
                         spacing: 12px;
                         Rectangle { horizontal-stretch: 1; }
-                        Action { text: I18n.text("vault.security", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("security", ""); } }
-                        Action { text: I18n.text("vault.lock", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("lock", ""); } }
+                        Action { text: I18n.text("vault.security", I18n.language); height-min: 40px; font-size: 15px; min-width: root.security-button-width; clicked => { root.action("security", ""); } }
+                        Action { text: I18n.text("vault.lock", I18n.language); height-min: 40px; font-size: 15px; min-width: root.security-button-width; clicked => { root.action("lock", ""); } }
                     }
                 }
             }
@@ -571,8 +576,8 @@ export component AppWindow inherits Window {
                                 y: 0px; height: 40px;
                                 spacing: 10px;
                                 Rectangle { horizontal-stretch: 1; }
-                                Action { secondary: true; text: I18n.text("detail.delete", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("delete", ""); } }
-                                Action { secondary: true; text: I18n.text("detail.edit", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("edit", ""); } }
+                                Action { secondary: true; text: I18n.text("detail.delete", I18n.language); height-min: 40px; font-size: 15px; min-width: root.security-button-width; clicked => { root.action("delete", ""); } }
+                                Action { secondary: true; text: I18n.text("detail.edit", I18n.language); height-min: 40px; font-size: 15px; min-width: root.security-button-width; clicked => { root.action("edit", ""); } }
                               }
                               HorizontalLayout {
                                 y: 10px; height: 58px; width: parent.width - 240px; x: 0px;
@@ -602,7 +607,7 @@ export component AppWindow inherits Window {
                                         Text { text: detail.label; color: Theme.muted; font-size: 13px; font-family: "Noto Sans SC"; }
                                         detail-value := LineBlock { lines: detail.lines; text-color: detail.filled ? Theme.ink : Theme.muted; }
                                     }
-                                    if detail.filled: Action { secondary: true; font-family: "Noto Sans SC"; text: I18n.text("common.copy", I18n.language); clicked => { root.action("copy", detail.id); } }
+                                    if detail.filled: Action { secondary: true; font-family: "Noto Serif SC"; text: I18n.text("common.copy", I18n.language); height-min: 40px; font-size: 15px; min-width: root.security-button-width; clicked => { root.action("copy", detail.id); } }
                                 }
                             }
                             if root.detail-notes != "": Rectangle {
@@ -615,7 +620,7 @@ export component AppWindow inherits Window {
                                         Text { text: I18n.text("field.notes", I18n.language); color: Theme.muted; font-size: 13px; font-family: "Noto Sans SC"; }
                                         notes-value := LineBlock { lines: root.detail-notes-lines; text-color: Theme.ink; }
                                     }
-                                    Action { secondary: true; font-family: "Noto Sans SC"; text: I18n.text("common.copy", I18n.language); clicked => { root.action("copy", "notes"); } }
+                                    Action { secondary: true; font-family: "Noto Serif SC"; text: I18n.text("common.copy", I18n.language); height-min: 40px; font-size: 15px; min-width: root.security-button-width; clicked => { root.action("copy", "notes"); } }
                                 }
                             }
                         }
@@ -630,18 +635,18 @@ export component AppWindow inherits Window {
             if !root.busy: Muted { text: I18n.text("error.path", I18n.language); horizontal-alignment: center; }
         }
         if root.dialog != 0 && !root.busy: Rectangle {
-            background: #00000055;
+            background: root.dialog == 3 ? #000000aa : #00000055;
             TouchArea { clicked => { keyboard.focus(); } }
             Rectangle {
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-                width: 668px; height: (root.dialog == 2 || root.dialog == 4) ? 245px : min(parent.height - 64px, root.dialog == 1 ? 760px : 720px);
-                background: Theme.surface; border-radius: 16px;
+                width: 668px; height: (root.dialog == 2 || root.dialog == 4) ? 245px : (root.dialog == 3 ? parent.height : min(parent.height - 64px, 760px));
+                background: Theme.surface; border-radius: root.dialog == 3 ? 0px : 16px;
                 TouchArea { clicked => { keyboard.focus(); } }
                 VerticalLayout {
                     padding: 24px; spacing: 12px;
-                    if root.dialog != 2 && root.dialog != 4 && !(root.dialog == 1 && root.new-editor): HorizontalLayout { Caption { text: I18n.text(root.dialog == 3 ? "security.tag" : (root.new-editor ? "editor.new_tag" : "editor.edit_tag"), I18n.language); visible: root.dialog != 2 && root.dialog != 4; horizontal-stretch: 1; vertical-alignment: center; } }
+                    if root.dialog != 2 && root.dialog != 3 && root.dialog != 4 && !(root.dialog == 1 && root.new-editor): HorizontalLayout { Caption { text: I18n.text(root.new-editor ? "editor.new_tag" : "editor.edit_tag", I18n.language); visible: root.dialog != 2 && root.dialog != 3 && root.dialog != 4; horizontal-stretch: 1; vertical-alignment: center; } }
                     Heading { text: I18n.text(root.dialog == 3 ? "security.title" : (root.dialog == 4 ? "delete_profile.title" : (root.dialog == 2 ? "delete.title" : (root.new-editor ? "editor.new" : "detail.edit"))), I18n.language); font-size: root.dialog == 4 ? 27px : 25px; }
-                    if root.dialog == 2 || root.dialog == 3 || root.dialog == 4: Muted { text: I18n.text(root.dialog == 4 ? "delete_profile.hint" : (root.dialog == 2 ? "delete.hint" : "security.hint"), I18n.language); font-size: root.dialog == 4 ? 19px : 13px; }
+                    if root.dialog == 2 || root.dialog == 4: Muted { text: I18n.text(root.dialog == 4 ? "delete_profile.hint" : "delete.hint", I18n.language); font-size: root.dialog == 4 ? 19px : 13px; }
                     if root.error != "": Muted { text: root.error; color: Theme.ink; }
                     if root.dialog == 1: ScrollView { vertical-scrollbar-policy: ScrollBarPolicy.always-off; horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
                         vertical-stretch: 1;
@@ -662,12 +667,12 @@ export component AppWindow inherits Window {
                         vertical-stretch: 1;
                         VerticalLayout {
                             spacing: 15px;
-                            Text { text: I18n.text("security.current", I18n.language); font-weight: 600; color: Theme.ink; }
+                            Text { text: I18n.text("security.current", I18n.language); font-size: 15px; font-weight: 600; color: Theme.ink; }
                             PasswordFields { on-surface: true; rows: root.current-passwords; edited(index, field, value) => { root.credential-edited("current", index, field, value); } }
                             Rectangle { height: 1px; background: Theme.line; }
-                            Text { text: I18n.text("security.new", I18n.language); font-weight: 600; color: Theme.ink; }
-                            PasswordFields { on-surface: true; rows: root.replacement-passwords; editable: true; edited(index, field, value) => { root.credential-edited("replacement", index, field, value); } remove(index) => { root.action("remove-replacement", index); } }
-                            Action { secondary: true; text: I18n.text("common.add_password", I18n.language); enabled: root.can-add-replacement; clicked => { root.action("add-password", "replacement"); } }
+                            Text { text: I18n.text("security.new", I18n.language); font-size: 15px; font-weight: 600; color: Theme.ink; }
+                            PasswordFields { on-surface: true; rows: root.replacement-passwords; editable: true; remove-width: root.security-button-width; remove-height: 40px; edited(index, field, value) => { root.credential-edited("replacement", index, field, value); } remove(index) => { root.action("remove-replacement", index); } }
+                            Action { secondary: true; text: I18n.text("common.add_password", I18n.language); font-size: 15px; enabled: root.can-add-replacement; clicked => { root.action("add-password", "replacement"); } }
                             Rectangle { vertical-stretch: 1; }
                         }
                     }
@@ -678,9 +683,9 @@ export component AppWindow inherits Window {
                     }
                     if root.dialog != 4 && root.dialog != 1: Rectangle { height: 1px; background: Theme.line; }
                     if root.dialog != 4: HorizontalLayout {
-                        Action { secondary: true; text: I18n.text("common.cancel", I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action("cancel", ""); } }
+                        Action { secondary: true; text: I18n.text("common.cancel", I18n.language); height-min: 40px; font-size: root.dialog == 3 ? 15px : 13px; min-width: root.dialog == 3 ? root.security-button-width : 100px; clicked => { root.action("cancel", ""); } }
                         Rectangle { horizontal-stretch: 1; }
-                        Action { secondary: true; text: I18n.text(root.dialog == 3 ? "security.submit" : (root.dialog == 4 ? "auth.delete_profile" : (root.dialog == 2 ? "detail.delete" : "common.save")), I18n.language); height-min: 40px; min-width: 100px; clicked => { root.action(root.dialog == 3 ? "submit-security" : (root.dialog == 4 ? "confirm-delete-profile" : (root.dialog == 2 ? "confirm-delete" : "save")), ""); } }
+                        Action { secondary: true; text: I18n.text(root.dialog == 3 ? "security.submit" : (root.dialog == 4 ? "auth.delete_profile" : (root.dialog == 2 ? "detail.delete" : "common.save")), I18n.language); height-min: 40px; font-size: root.dialog == 3 ? 15px : 13px; min-width: root.dialog == 3 ? root.security-button-width : 100px; clicked => { root.action(root.dialog == 3 ? "submit-security" : (root.dialog == 4 ? "confirm-delete-profile" : (root.dialog == 2 ? "confirm-delete" : "save")), ""); } }
                     }
                 }
             }
